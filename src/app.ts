@@ -1,5 +1,5 @@
-import { buildApplication, buildCommand, numberParser } from '@stricli/core';
-import { description, version } from '@/../package.json';
+import { buildApplication, buildCommand, numberParser } from '@stricli/core'
+import { description, version } from '@/../package.json'
 import {
   DEFAULT_IS_ASCENSION_OF_THE_LORD_ON_40TH,
   DEFAULT_IS_EPIPHANY_ON_6TH_JAN,
@@ -8,7 +8,7 @@ import {
   FETCH_REMOTE_DEFAULT,
   OUTPUT_BASE_DIR,
   SUPPORT_LNG,
-} from '@/constants';
+} from '@/constants'
 
 const command = buildCommand({
   loader: async () => import('./impl'),
@@ -75,11 +75,11 @@ const command = buildCommand({
   docs: {
     brief: description,
   },
-});
+})
 
 export const app = buildApplication(command, {
   name: 'liturgical-calendar-generator',
   versionInfo: {
     currentVersion: version,
   },
-});
+})

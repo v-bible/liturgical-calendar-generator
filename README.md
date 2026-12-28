@@ -12,7 +12,7 @@
 
 <!-- Table of Contents -->
 
-# :notebook_with_decorative_cover: Table of Contents
+## :notebook_with_decorative_cover: Table of Contents
 
 - [Getting Started](#toolbox-getting-started)
   - [Prerequisites](#bangbang-prerequisites)
@@ -74,16 +74,16 @@ pnpm install
 ### Basic Usage
 
 ```ts
-import { generateLiturgicalCalendar } from 'liturgical-calendar-generator';
+import { generateLiturgicalCalendar } from 'liturgical-calendar-generator'
 
 const options = {
   year: 2024,
   locale: 'en',
   isEpiphanyOn6thJan: true,
   isAscensionOfTheLordOn40th: false,
-};
-const calendar = await generateLiturgicalCalendar(options);
-console.log(calendar);
+}
+const calendar = await generateLiturgicalCalendar(options)
+console.log(calendar)
 ```
 
 ### CLI Usage
@@ -241,10 +241,20 @@ To add a new locale, you need to create a new file in the `locales` directory.
 
 <!-- Contributing -->
 
+## :art: Liturgical colors
+
+`getLiturgicalDay(year, month, day)` returns the color of a day and where its
+name comes from, following the General Roman Calendar with Epiphany, Ascension
+and Corpus Christi on Sunday. National proper calendars are not applied.
+
+```bash
+pnpm gen:colors 2026 2030 output/liturgical-colors.json
+```
+
 ## :wave: Contributing
 
 <a href="https://github.com/v-bible/liturgical-calendar-generator/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=v-bible/liturgical-calendar-generator" />
+  <img alt="Contributors" src="https://contrib.rocks/image?repo=v-bible/liturgical-calendar-generator" />
 </a>
 
 Contributions are always welcome!

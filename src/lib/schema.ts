@@ -1,10 +1,10 @@
-import z from 'zod';
+import z from 'zod'
 import {
   BASE_LITURGICAL_DATA_PATH,
   DEFAULT_IS_ASCENSION_OF_THE_LORD_ON_40TH,
   DEFAULT_IS_EPIPHANY_ON_6TH_JAN,
   DEFAULT_LOCALE,
-} from '@/constants';
+} from '@/constants'
 
 export const ExtraCalendarEntrySchema = z.object({
   secondPsalm: z.union([z.string(), z.array(z.string())]),
@@ -20,7 +20,7 @@ export const ExtraCalendarEntrySchema = z.object({
   seventhPsalm: z.union([z.string(), z.array(z.string())]),
   eighthReading: z.union([z.string(), z.array(z.string())]),
   eighthPsalm: z.union([z.string(), z.array(z.string())]),
-});
+})
 
 export const CalendarEntrySchema = z
   .object({
@@ -38,12 +38,12 @@ export const CalendarEntrySchema = z
     slug: z.string(),
     description: z.string(),
   })
-  .extend(ExtraCalendarEntrySchema.partial().shape);
+  .extend(ExtraCalendarEntrySchema.partial().shape)
 
 export const CalendarEntryDataSchema = CalendarEntrySchema.extend({
   weekday: z.string(),
   date: z.string(),
-});
+})
 
 const BaseOptionsSchema = z.object({
   isEpiphanyOn6thJan: z
@@ -56,7 +56,7 @@ const BaseOptionsSchema = z.object({
     .default(DEFAULT_IS_ASCENSION_OF_THE_LORD_ON_40TH),
   locale: z.string().optional().default(DEFAULT_LOCALE),
   liturgicalDataPath: z.string().optional().default(BASE_LITURGICAL_DATA_PATH),
-});
+})
 
 export const OptionsSchema = BaseOptionsSchema.extend({
   additionalCalendar: z
@@ -65,10 +65,10 @@ export const OptionsSchema = BaseOptionsSchema.extend({
       output: CalendarEntryDataSchema.array(),
     })
     .optional(),
-});
+})
 
-export type ExtraCalendarEntry = z.infer<typeof ExtraCalendarEntrySchema>;
-export type CalendarEntry = z.infer<typeof CalendarEntrySchema>;
-export type CalendarEntryData = z.infer<typeof CalendarEntryDataSchema>;
-export type OptionsInput = z.input<typeof OptionsSchema>;
-export type Options = z.infer<typeof OptionsSchema>;
+export type ExtraCalendarEntry = z.infer<typeof ExtraCalendarEntrySchema>
+export type CalendarEntry = z.infer<typeof CalendarEntrySchema>
+export type CalendarEntryData = z.infer<typeof CalendarEntryDataSchema>
+export type OptionsInput = z.input<typeof OptionsSchema>
+export type Options = z.infer<typeof OptionsSchema>

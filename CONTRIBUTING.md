@@ -41,12 +41,8 @@ Thank you for your interest in contributing! 🎉 This project is open to improv
 
 ## 📝 Code Style & Standards
 
-### The Basics
-
-- Follow the existing **coding style**.
-- Use **meaningful variable and function names**.
-- Format code **consistently**.
-- Write **self-explanatory** and **well-structured** code.
+Run `pnpm check` before opening a pull request. The rules in
+[AGENTS.md](./AGENTS.md) apply to human contributors too.
 
 ## 💬 Need Help?
 

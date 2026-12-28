@@ -1,11 +1,13 @@
-import { addSeconds, parse } from 'date-fns';
-import ical from 'ical-generator';
-import i18n from '@/../i18next.config';
-import { generateLiturgicalCalendar } from '@/lib/gen-liturgical-calendar';
-import { type OptionsInput } from '@/lib/schema';
+import type { OptionsInput } from '@/lib/schema'
+import { addSeconds, parse } from 'date-fns'
+import ical from 'ical-generator'
+import { DEFAULT_LOCALE } from '@/constants'
+import { generateLiturgicalCalendar } from '@/lib/gen-liturgical-calendar'
+import i18n from '@/lib/i18next/config'
 
-const genICalendar = async (year: number, options?: OptionsInput) => {
-  const liturgical = await generateLiturgicalCalendar(year, options);
+async function genICalendar(year: number, options?: OptionsInput) {
+  const liturgical = await generateLiturgicalCalendar(year, options)
+  const t = i18n.getFixedT(options?.locale ?? DEFAULT_LOCALE)
 
   const calendar = ical({
     name: 'Liturgical Calendar',
@@ -17,101 +19,85 @@ const genICalendar = async (year: number, options?: OptionsInput) => {
     },
     source: 'https://github.com/v-bible/liturgical-calendar-generator',
     url: 'https://github.com/v-bible/liturgical-calendar-generator',
-  });
+  })
 
   liturgical.forEach((data) => {
-    const summary = data.description;
+    const summary = data.description
 
     const weekOrder = data.weekOrder
-      ? isFinite(+data.weekOrder)
-        ? i18n.t('weekOrder', { count: +data.weekOrder, ordinal: true })
-        : i18n.t('weekOrder', { context: data.weekOrder })
-      : null;
+      ? Number.isFinite(+data.weekOrder)
+        ? t('weekOrder', { count: +data.weekOrder, ordinal: true })
+        : t('weekOrder', { context: data.weekOrder })
+      : null
 
     const massType = Array.isArray(data.massType)
-      ? data.massType
-          .map((mt) => i18n.t('massType', { context: mt }))
-          .join(', ')
-      : i18n.t('massType', { context: data.massType });
+      ? data.massType.map(mt => t('massType', { context: mt })).join(', ')
+      : t('massType', { context: data.massType })
 
-    const weekDayWeekOrder = weekOrder
-      ? i18n.t('weekDayWeekOrder', {
-          tWeekDay: i18n.t('weekday', {
+    const weekDayWeekOrder = weekOrder !== null && weekOrder !== ''
+      ? t('weekDayWeekOrder', {
+          tWeekDay: t('weekday', {
             context: data.weekday,
           }),
           tWeekOrder: weekOrder,
           count: 1,
         })
-      : i18n.t('weeDayWeekOrder', {
-          tWeekDay: i18n.t('weekday', {
+      : t('weeDayWeekOrder', {
+          tWeekDay: t('weekday', {
             context: data.weekday,
           }),
           count: 0,
-        });
+        })
 
-    const season = data.season
-      ? i18n.t('season', { context: data.season })
-      : null;
+    const season = data.season ? t('season', { context: data.season }) : null
 
     const descriptionLines = [
-      i18n.t('description', {
+      t('description', {
         tWeekDayWeekOrder: weekDayWeekOrder,
         tSeason: season,
         tMassType: massType,
-        tPeriodOfDay: i18n.t('periodOfDay', {
+        tPeriodOfDay: t('periodOfDay', {
           context: data.periodOfDay,
         }),
-        context: season ? undefined : 'noSeason',
+        context: season !== null && season !== '' ? undefined : 'noSeason',
       }),
 
-      data?.yearCycle
-        ? `${i18n.t('yearCycle', {
-            cycle: data.yearCycle,
-          })}`
+      data.yearCycle !== undefined && data.yearCycle !== ''
+        ? `${t('yearCycle', {
+          cycle: data.yearCycle,
+        })}`
         : null,
 
-      data?.yearNumber
-        ? `${i18n.t('yearNumber', {
-            count: +data.yearNumber,
-          })}`
+      data.yearNumber !== undefined && data.yearNumber !== ''
+        ? `${t('yearNumber', {
+          count: +data.yearNumber,
+        })}`
         : null,
-      `${i18n.t('firstReading')}: ${data.firstReading}`,
-      `${i18n.t('psalm')}: ${data.psalm}`,
-      `${i18n.t('secondReading')}: ${data.secondReading}`,
-      data?.thirdPsalm ? `${i18n.t('thirdPsalm')}: ${data.thirdPsalm}` : null,
-      data?.thirdReading
-        ? `${i18n.t('thirdReading')}: ${data.thirdReading}`
+      `${t('firstReading')}: ${String(data.firstReading)}`,
+      `${t('psalm')}: ${String(data.psalm)}`,
+      `${t('secondReading')}: ${String(data.secondReading)}`,
+      data.thirdPsalm !== undefined && data.thirdPsalm !== '' ? `${t('thirdPsalm')}: ${String(data.thirdPsalm)}` : null,
+      data.thirdReading !== undefined && data.thirdReading !== '' ? `${t('thirdReading')}: ${String(data.thirdReading)}` : null,
+      data.fourthPsalm !== undefined && data.fourthPsalm !== '' ? `${t('fourthPsalm')}: ${String(data.fourthPsalm)}` : null,
+      data.fourthReading !== undefined && data.fourthReading !== ''
+        ? `${t('fourthReading')}: ${String(data.fourthReading)}`
         : null,
-      data?.fourthPsalm
-        ? `${i18n.t('fourthPsalm')}: ${data.fourthPsalm}`
+      data.fifthPsalm !== undefined && data.fifthPsalm !== '' ? `${t('fifthPsalm')}: ${String(data.fifthPsalm)}` : null,
+      data.fifthReading !== undefined && data.fifthReading !== '' ? `${t('fifthReading')}: ${String(data.fifthReading)}` : null,
+      data.sixthPsalm !== undefined && data.sixthPsalm !== '' ? `${t('sixthPsalm')}: ${String(data.sixthPsalm)}` : null,
+      data.sixthReading !== undefined && data.sixthReading !== '' ? `${t('sixthReading')}: ${String(data.sixthReading)}` : null,
+      data.seventhPsalm !== undefined && data.seventhPsalm !== '' ? `${t('seventhPsalm')}: ${String(data.seventhPsalm)}` : null,
+      data.seventhReading !== undefined && data.seventhReading !== ''
+        ? `${t('seventhReading')}: ${String(data.seventhReading)}`
         : null,
-      data?.fourthReading
-        ? `${i18n.t('fourthReading')}: ${data.fourthReading}`
+      data.eighthPsalm !== undefined && data.eighthPsalm !== '' ? `${t('eighthPsalm')}: ${String(data.eighthPsalm)}` : null,
+      data.eighthReading !== undefined && data.eighthReading !== ''
+        ? `${t('eighthReading')}: ${String(data.eighthReading)}`
         : null,
-      data?.fifthPsalm ? `${i18n.t('fifthPsalm')}: ${data.fifthPsalm}` : null,
-      data?.fifthReading
-        ? `${i18n.t('fifthReading')}: ${data.fifthReading}`
-        : null,
-      data?.sixthPsalm ? `${i18n.t('sixthPsalm')}: ${data.sixthPsalm}` : null,
-      data?.sixthReading
-        ? `${i18n.t('sixthReading')}: ${data.sixthReading}`
-        : null,
-      data?.seventhPsalm
-        ? `${i18n.t('seventhPsalm')}: ${data.seventhPsalm}`
-        : null,
-      data?.seventhReading
-        ? `${i18n.t('seventhReading')}: ${data.seventhReading}`
-        : null,
-      data?.eighthPsalm
-        ? `${i18n.t('eighthPsalm')}: ${data.eighthPsalm}`
-        : null,
-      data?.eighthReading
-        ? `${i18n.t('eighthReading')}: ${data.eighthReading}`
-        : null,
-      `${i18n.t('gospel')}: ${data.gospel}`,
-    ];
+      `${t('gospel')}: ${String(data.gospel)}`,
+    ]
 
-    const descriptionHeader = descriptionLines.filter(Boolean).join('\n');
+    const descriptionHeader = descriptionLines.filter(Boolean).join('\n')
 
     calendar.createEvent({
       allDay: true,
@@ -120,10 +106,10 @@ const genICalendar = async (year: number, options?: OptionsInput) => {
       end: addSeconds(parse(data.date, 'dd/MM/yyyy', new Date()), 1),
       description: descriptionHeader,
       summary,
-    });
-  });
+    })
+  })
 
-  return calendar;
-};
+  return calendar
+}
 
-export { genICalendar };
+export { genICalendar }

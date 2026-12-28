@@ -1,28 +1,31 @@
-import { existsSync } from 'fs';
-import { mkdir, writeFile } from 'fs/promises';
+import type {
+  SUPPORT_LNG,
+} from '@/constants'
+import type { LocalContext } from '@/context'
+import type { CalendarEntryData, OptionsInput } from '@/lib/schema'
+import { existsSync } from 'node:fs'
+import { mkdir, writeFile } from 'node:fs/promises'
 import {
   FETCH_REMOTE_DEFAULT,
   OUTPUT_BASE_DIR,
   REMOTE_LITURGICAL_DATA_PATH,
-  SUPPORT_LNG,
-} from '@/constants';
-import type { LocalContext } from '@/context';
-import { genICalendar, generateLiturgicalCalendar } from '@/lib';
+} from '@/constants'
+import { generateLiturgicalCalendar, genICalendar } from '@/lib'
 import {
-  type CalendarEntryData,
-  CalendarEntryDataSchema,
-  type OptionsInput,
-} from '@/lib/schema';
 
-interface CommandFlags {
-  outDir?: string;
-  format?: 'json' | 'ics';
-  locale?: (typeof SUPPORT_LNG)[number];
-  isEpiphanyOn6thJan?: boolean;
-  isAscensionOfTheLordOn40th?: boolean;
-  addionalCalendarFile?: string[];
-  fetchDataFromRemote?: boolean;
-  remoteDataPath?: string;
+  CalendarEntryDataSchema,
+
+} from '@/lib/schema'
+
+type CommandFlags = {
+  outDir?: string
+  format?: 'json' | 'ics'
+  locale?: (typeof SUPPORT_LNG)[number]
+  isEpiphanyOn6thJan?: boolean
+  isAscensionOfTheLordOn40th?: boolean
+  addionalCalendarFile?: string[]
+  fetchDataFromRemote?: boolean
+  remoteDataPath?: string
 }
 
 export default async function (
@@ -38,31 +41,34 @@ export default async function (
     isAscensionOfTheLordOn40th,
     fetchDataFromRemote = FETCH_REMOTE_DEFAULT,
     remoteDataPath = REMOTE_LITURGICAL_DATA_PATH,
-  } = flags;
+  } = flags
 
-  let liturgicalDataPath: string | undefined;
+  let liturgicalDataPath: string | undefined
   if (fetchDataFromRemote) {
-    liturgicalDataPath = remoteDataPath;
+    liturgicalDataPath = remoteDataPath
   }
 
-  let additionalCalendarEntries: CalendarEntryData[] = [];
+  const additionalCalendarEntries: CalendarEntryData[] = []
 
   if (flags.addionalCalendarFile) {
     for (const filePath of flags.addionalCalendarFile) {
       try {
         if (!existsSync(filePath)) {
-          throw new Error(`File not found: ${filePath}`);
+          throw new Error(`File not found: ${filePath}`)
         }
-        const additionalCalendarData = await import(filePath);
+        const additionalCalendarData = (await import(filePath)) as {
+          default: unknown
+        }
 
         const parsedData = CalendarEntryDataSchema.array().parse(
           additionalCalendarData.default,
-        );
+        )
 
-        additionalCalendarEntries.push(...parsedData);
-      } catch (error) {
-        console.error(`Failed to load additional calendar file: ${filePath}`);
-        throw error;
+        additionalCalendarEntries.push(...parsedData)
+      }
+      catch (error) {
+        console.error(`Failed to load additional calendar file: ${filePath}`)
+        throw error
       }
     }
   }
@@ -73,23 +79,25 @@ export default async function (
     isAscensionOfTheLordOn40th,
     liturgicalDataPath,
     additionalCalendar: () => additionalCalendarEntries,
-  } satisfies OptionsInput;
+  } satisfies OptionsInput
 
-  await mkdir(outDir, { recursive: true });
+  await mkdir(outDir, { recursive: true })
 
   if (format === 'json') {
-    const data = await generateLiturgicalCalendar(year, options);
+    const data = await generateLiturgicalCalendar(year, options)
 
     await writeFile(
       `${outDir}/calendar-${year}.json`,
       JSON.stringify(data, null, 2),
-    );
-  } else if (format === 'ics') {
-    const calendar = await genICalendar(year, options);
-    const ics = calendar.toString();
+    )
+  }
+  else if (format === 'ics') {
+    const calendar = await genICalendar(year, options)
+    const ics = calendar.toString()
 
-    await writeFile(`${outDir}/calendar-${year}.ics`, ics);
-  } else {
-    throw new Error(`Unsupported format: ${format}`);
+    await writeFile(`${outDir}/calendar-${year}.ics`, ics)
+  }
+  else {
+    throw new Error(`Unsupported format: ${String(format)}`)
   }
 }

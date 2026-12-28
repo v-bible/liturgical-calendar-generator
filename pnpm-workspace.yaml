@@ -1,0 +1,14 @@
+saveExact: true
+minimumReleaseAgeExclude:
+  - '@antfu/eslint-config@9.3.0'
+nodeLinker: hoisted
+shellEmulator: true
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  - semver
+  # Published by their usual maintainers, without provenance.
+  - chokidar@4.0.3
+  - ts-api-utils@2.3.0
+allowBuilds:
+  esbuild: true
+  unrs-resolver: false

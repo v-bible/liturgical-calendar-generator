@@ -1,5 +1,6 @@
-import { readFile } from 'fs/promises';
-import { join } from 'path';
+import type { CalendarEntry, CalendarEntryData, OptionsInput } from '@/lib/schema'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import {
   addDays,
   compareAsc,
@@ -22,143 +23,143 @@ import {
   setYear,
   subDays,
   subWeeks,
-} from 'date-fns';
-import i18n from '@/../i18next.config';
-import { BASE_LITURGICAL_DATA_PATH, DEFAULT_LOCALE } from '@/constants';
+} from 'date-fns'
+import { BASE_LITURGICAL_DATA_PATH, DEFAULT_LOCALE } from '@/constants'
+import i18n, { i18nReady } from '@/lib/i18next/config'
 import {
-  type CalendarEntry,
-  type CalendarEntryData,
-  type OptionsInput,
+
   OptionsSchema,
-} from '@/lib/schema';
-import 'dotenv/config';
+} from '@/lib/schema'
+import {
+  annunciationDate,
+  immaculateConceptionDate,
+  saintJosephDate,
+} from '@/lib/transfers'
+import 'dotenv/config'
 
 // Ref: https://stackoverflow.com/a/1284335/12512981
-const easterDate = (y: number) => {
-  const c = Math.floor(y / 100);
-  const n = y - 19 * Math.floor(y / 19);
-  const k = Math.floor((c - 17) / 25);
-  let i = c - Math.floor(c / 4) - Math.floor((c - k) / 3) + 19 * n + 15;
-  i -= 30 * Math.floor(i / 30);
-  i -=
-    Math.floor(i / 28) *
-    (1 -
-      Math.floor(i / 28) *
-        Math.floor(29 / (i + 1)) *
-        Math.floor((21 - n) / 11));
-  let j = y + Math.floor(y / 4) + i + 2 - c + Math.floor(c / 4);
-  j -= 7 * Math.floor(j / 7);
-  const l = i - j;
-  const m = 3 + Math.floor((l + 40) / 44);
-  const d = l + 28 - 31 * Math.floor(m / 4);
+function easterDate(y: number) {
+  const c = Math.floor(y / 100)
+  const n = y - 19 * Math.floor(y / 19)
+  const k = Math.floor((c - 17) / 25)
+  let i = c - Math.floor(c / 4) - Math.floor((c - k) / 3) + 19 * n + 15
+  i -= 30 * Math.floor(i / 30)
+  i
+    -= Math.floor(i / 28)
+      * (1
+        - Math.floor(i / 28)
+        * Math.floor(29 / (i + 1))
+        * Math.floor((21 - n) / 11))
+  let j = y + Math.floor(y / 4) + i + 2 - c + Math.floor(c / 4)
+  j -= 7 * Math.floor(j / 7)
+  const l = i - j
+  const m = 3 + Math.floor((l + 40) / 44)
+  const d = l + 28 - 31 * Math.floor(m / 4)
 
-  return new Date(y, m - 1, d);
-};
+  return new Date(y, m - 1, d)
+}
 
 const YEAR_CYCLE_MAP: Record<string, string> = {
-  '0': 'C',
-  '1': 'A',
-  '2': 'B',
-};
+  0: 'C',
+  1: 'A',
+  2: 'B',
+}
 
 const WEEKDAY_MAP: Record<string, string> = {
-  '0': 'sunday',
-  '1': 'monday',
-  '2': 'tuesday',
-  '3': 'wednesday',
-  '4': 'thursday',
-  '5': 'friday',
-  '6': 'saturday',
-};
+  0: 'sunday',
+  1: 'monday',
+  2: 'tuesday',
+  3: 'wednesday',
+  4: 'thursday',
+  5: 'friday',
+  6: 'saturday',
+}
 
 type BaseGenerateOptions = {
-  locale?: string;
-  liturgicalDataPath?: string;
-};
+  locale?: string
+  liturgicalDataPath?: string
+}
 
-const isRemotePath = (path: string) => {
-  return path.startsWith('http://') || path.startsWith('https://');
-};
+function isRemotePath(path: string) {
+  return path.startsWith('http://') || path.startsWith('https://')
+}
 
-const getLiturgical = async (path: string) => {
+async function getLiturgical(path: string) {
   if (isRemotePath(path)) {
-    const req = await fetch(path);
-    const data = (await req.json()) as CalendarEntry[];
-    return data;
+    const req = await fetch(path)
+    const data = (await req.json()) as CalendarEntry[]
+    return data
   }
 
-  // Local file path - resolve relative to current working directory
-  const absolutePath = join(process.cwd(), path);
-  const fileContent = await readFile(absolutePath, 'utf-8');
-  const data = JSON.parse(fileContent) as CalendarEntry[];
-  return data;
-};
+  // A relative path is resolved against the current working directory
+  const absolutePath = resolve(path)
+  const fileContent = await readFile(absolutePath, 'utf-8')
+  const data = JSON.parse(fileContent) as CalendarEntry[]
+  return data
+}
 
-const generateAdvent = async (
-  year: number,
-  {
-    locale = DEFAULT_LOCALE,
-    liturgicalDataPath = BASE_LITURGICAL_DATA_PATH,
-  }: BaseGenerateOptions,
-) => {
+async function generateAdvent(year: number, {
+  locale = DEFAULT_LOCALE,
+  liturgicalDataPath = BASE_LITURGICAL_DATA_PATH,
+}: BaseGenerateOptions) {
   const adventSundayData = await getLiturgical(
     `${liturgicalDataPath}/${locale}/sunday/1_advent.json`,
-  );
+  )
 
   const adventWeekdayData = await getLiturgical(
     `${liturgicalDataPath}/${locale}/weekdays/1_advent.json`,
-  );
+  )
 
-  const yearCycle = YEAR_CYCLE_MAP[year % 3];
+  const yearCycle = YEAR_CYCLE_MAP[year % 3]
 
-  const christmasEve = new Date(year - 1, 12 - 1, 24);
-  const christmasDay = new Date(year - 1, 12 - 1, 25);
+  const christmasEve = new Date(year - 1, 12 - 1, 24)
+  const christmasDay = new Date(year - 1, 12 - 1, 25)
 
   // NOTE: Advent 4 is always the Sunday before Christmas, unless Advent 4 is on
   // Dec 24th, the morning is Advent 4, and then the afternoon is Christmas
   // Eve
   const advent4 = isSunday(new Date(year - 1, 12 - 1, 24))
     ? new Date(year - 1, 12 - 1, 24)
-    : previousSunday(christmasDay);
+    : previousSunday(christmasDay)
 
   // NOTE: If Advent 4 is on Sunday then there is only 3 weeks of weekdays
   // Ref: https://catholic-resources.org/Lectionary/Overview-Advent.htm
-  const advent1 = subWeeks(advent4, 3);
+  const advent1 = subWeeks(advent4, 3)
 
-  let calendar: CalendarEntryData[][] = [];
+  let calendar: CalendarEntryData[][] = []
 
-  let weekOrder = 0;
+  let weekOrder = 0
 
   eachDayOfInterval({
     start: advent1,
     end: christmasEve,
   }).forEach((day) => {
     if (isSunday(day)) {
-      weekOrder += 1;
+      weekOrder += 1
 
       calendar = [
         ...calendar,
         adventSundayData
           .filter(
-            (d) => +d.weekOrder === weekOrder && d.yearCycle === yearCycle,
+            d => +d.weekOrder === weekOrder && d.yearCycle === yearCycle,
           )
           .map((d) => {
             return {
               ...d,
               weekday: format(day, 'EEEE').toLowerCase(),
               date: format(day, 'dd/MM/yyyy'),
-            };
+            }
           }),
-      ];
+      ]
 
-      return;
+      return
     }
 
     let adventWeekday = adventWeekdayData.filter(
-      (d) =>
-        +d.weekOrder === weekOrder &&
-        d.weekdayType === WEEKDAY_MAP[day.getDay()],
-    );
+      d =>
+        +d.weekOrder === weekOrder
+        && d.weekdayType === WEEKDAY_MAP[day.getDay()],
+    )
 
     // NOTE: Pre-Christmas weekdays
     if (
@@ -168,10 +169,10 @@ const generateAdvent = async (
       })
     ) {
       adventWeekday = adventWeekdayData.filter(
-        (d) =>
-          d.weekOrder === 'beforeChristmas' &&
-          d.weekdayType === format(day, 'dd/MM'),
-      );
+        d =>
+          d.weekOrder === 'beforeChristmas'
+          && d.weekdayType === format(day, 'dd/MM'),
+      )
     }
 
     calendar = [
@@ -181,60 +182,57 @@ const generateAdvent = async (
           ...d,
           weekday: format(day, 'EEEE').toLowerCase(),
           date: format(day, 'dd/MM/yyyy'),
-        };
+        }
       }),
-    ];
-  });
+    ]
+  })
 
-  return calendar;
-};
+  return calendar
+}
 
-const generateChristmas = async (
-  year: number,
-  {
-    isEpiphanyOn6thJan,
-    locale = DEFAULT_LOCALE,
-    liturgicalDataPath = BASE_LITURGICAL_DATA_PATH,
-  }: BaseGenerateOptions & {
-    isEpiphanyOn6thJan: boolean;
-  },
-) => {
+async function generateChristmas(year: number, {
+  isEpiphanyOn6thJan,
+  locale = DEFAULT_LOCALE,
+  liturgicalDataPath = BASE_LITURGICAL_DATA_PATH,
+}: BaseGenerateOptions & {
+  isEpiphanyOn6thJan: boolean
+}) {
   const christmasSundayData = await getLiturgical(
     `${liturgicalDataPath}/${locale}/sunday/2_christmas.json`,
-  );
+  )
 
   const christmasWeekdayData = await getLiturgical(
     `${liturgicalDataPath}/${locale}/weekdays/2_christmas.json`,
-  );
+  )
 
   const solemnityData = await getLiturgical(
     `${liturgicalDataPath}/${locale}/celebrations/1_solemnity.json`,
-  );
+  )
 
-  const yearCycle = YEAR_CYCLE_MAP[year % 3];
-  const christmasDay = new Date(year - 1, 12 - 1, 25);
+  const yearCycle = YEAR_CYCLE_MAP[year % 3]
+  const christmasDay = new Date(year - 1, 12 - 1, 25)
 
   // NOTE: The Epiphany is always on Jan 6th, or on the first Sunday after Jan
   // 1st
-  const defaultEpiphany = new Date(year, 1 - 1, 6);
-  const alternativeEpiphany = nextSunday(new Date(year, 1 - 1, 1));
+  const defaultEpiphany = new Date(year, 1 - 1, 6)
+  const alternativeEpiphany = nextSunday(new Date(year, 1 - 1, 1))
 
-  const epiphany = isEpiphanyOn6thJan ? defaultEpiphany : alternativeEpiphany;
+  const epiphany = isEpiphanyOn6thJan ? defaultEpiphany : alternativeEpiphany
 
-  let calendar: CalendarEntryData[][] = [];
+  let calendar: CalendarEntryData[][] = []
 
   calendar = [
     ...calendar,
     solemnityData
-      .filter((d) => d.slug === 'nativityOfTheLord')
+      .filter(d => d.slug === 'nativityOfTheLord')
       .map((d) => {
         return {
           ...d,
           weekday: format(christmasDay, 'EEEE').toLowerCase(),
           date: format(christmasDay, 'dd/MM/yyyy'),
-        };
+        }
       }),
-  ];
+  ]
 
   eachDayOfInterval({
     start: new Date(year - 1, 12 - 1, 26),
@@ -244,70 +242,70 @@ const generateChristmas = async (
       ...calendar,
       christmasWeekdayData
         .filter(
-          (d) =>
-            d.weekdayType === format(day, 'dd/MM') &&
-            (d.weekOrder === 'beforeEpiphany' || d.weekOrder === 'christmas'),
+          d =>
+            d.weekdayType === format(day, 'dd/MM')
+            && (d.weekOrder === 'beforeEpiphany' || d.weekOrder === 'christmas'),
         )
         .map((d) => {
           return {
             ...d,
             weekday: format(day, 'EEEE').toLowerCase(),
             date: format(day, 'dd/MM/yyyy'),
-          };
+          }
         }),
-    ];
-  });
+    ]
+  })
 
   // NOTE: If Christmas Day is on a Sunday, then the Feast of the Holy Family
   // celebrated on Dec 30th, else it is celebrated on the Sunday after Christmas
   calendar = [
     ...calendar,
     solemnityData
-      .filter((d) => d.slug === 'theHolyFamily' && d.yearCycle === yearCycle)
+      .filter(d => d.slug === 'theHolyFamily' && d.yearCycle === yearCycle)
       .map((d) => {
         const newDate = isSunday(christmasDay)
           ? new Date(year - 1, 12 - 1, 30)
-          : nextSunday(christmasDay);
+          : nextSunday(christmasDay)
         return {
           ...d,
           weekday: format(new Date(newDate), 'EEEE').toLowerCase(),
           date: format(newDate, 'dd/MM/yyyy'),
-        };
+        }
       }),
-  ];
+  ]
 
   // NOTE: The Solemnity of Mary, Mother of God is always on Jan 1st
   calendar = [
     ...calendar,
     solemnityData
-      .filter((d) => d.slug === 'maryMotherOfGod')
+      .filter(d => d.slug === 'maryMotherOfGod')
       .map((d) => {
         return {
           ...d,
           weekday: format(new Date(year, 1 - 1, 1), 'EEEE').toLowerCase(),
           date: format(new Date(year, 1 - 1, 1), 'dd/MM/yyyy'),
-        };
+        }
       }),
-  ];
+  ]
 
   // NOTE: 2nd Sunday after Christmas only when Epiphany is on Jan 6th and
   // before the Epiphany
   if (isEpiphanyOn6thJan) {
-    const secondSundayAfterChristmas = addDays(nextSunday(christmasDay), 7);
+    const secondSundayAfterChristmas = addDays(nextSunday(christmasDay), 7)
 
     if (isBefore(secondSundayAfterChristmas, epiphany)) {
       calendar = [
         ...calendar,
         christmasSundayData
-          .filter((d) => d.weekOrder === '2ndAfterChristmas')
+          .filter(d => d.weekOrder === '2ndAfterChristmas')
           .map((d) => {
             return {
               ...d,
               weekday: format(secondSundayAfterChristmas, 'EEEE').toLowerCase(),
               date: format(secondSundayAfterChristmas, 'dd/MM/yyyy'),
-            };
+            }
           }),
-      ];
+      ]
     }
   }
 
@@ -315,28 +313,28 @@ const generateChristmas = async (
   calendar = [
     ...calendar,
     solemnityData
-      .filter((d) => d.slug === 'theEpiphanyOfTheLord')
+      .filter(d => d.slug === 'theEpiphanyOfTheLord')
       .map((d) => {
         return {
           ...d,
           weekday: format(epiphany, 'EEEE').toLowerCase(),
           date: format(epiphany, 'dd/MM/yyyy'),
-        };
+        }
       }),
-  ];
+  ]
 
   // NOTE: If the Epiphany is on 7th or 8th Jan, then the Baptism of the Lord is
   // on the following Monday, else it is on the following Sunday
-  const baptismOfTheLord =
-    !isEpiphanyOn6thJan &&
-    (isEqual(epiphany, new Date(year, 1 - 1, 7)) ||
-      isEqual(epiphany, new Date(year, 1 - 1, 8)))
+  const baptismOfTheLord
+    = !isEpiphanyOn6thJan
+      && (isEqual(epiphany, new Date(year, 1 - 1, 7))
+        || isEqual(epiphany, new Date(year, 1 - 1, 8)))
       ? nextMonday(epiphany)
-      : nextSunday(epiphany);
+      : nextSunday(epiphany)
 
   // NOTE: Post Epiphany weekdays
-  const startPostEpiphany = addDays(epiphany, 1);
-  const endPostEpiphany = subDays(baptismOfTheLord, 1);
+  const startPostEpiphany = addDays(epiphany, 1)
+  const endPostEpiphany = subDays(baptismOfTheLord, 1)
 
   // NOTE: Sometimes first Sunday of Jan 6th can be early as Jan 7th so the
   // start and end is not correct. Also no calculate post Epiphany weekdays if
@@ -351,114 +349,112 @@ const generateChristmas = async (
           ...calendar,
           christmasWeekdayData
             .filter(
-              (d) =>
-                d.weekOrder === 'afterEpiphanyFromJan6' &&
-                d.weekdayType === format(day, 'dd/MM'),
+              d =>
+                d.weekOrder === 'afterEpiphanyFromJan6'
+                && d.weekdayType === format(day, 'dd/MM'),
             )
             .map((d) => {
               return {
                 ...d,
                 weekday: format(day, 'EEEE').toLowerCase(),
                 date: format(day, 'dd/MM/yyyy'),
-              };
+              }
             }),
-        ];
-      } else if (
-        !isEpiphanyOn6thJan &&
-        (!isEqual(epiphany, new Date(year, 1 - 1, 7)) ||
-          !isEqual(epiphany, new Date(year, 1 - 1, 8)))
+        ]
+      }
+      else if (
+        !isEpiphanyOn6thJan
+        && (!isEqual(epiphany, new Date(year, 1 - 1, 7))
+          || !isEqual(epiphany, new Date(year, 1 - 1, 8)))
       ) {
         calendar = [
           ...calendar,
           christmasWeekdayData
             .filter(
-              (d) =>
-                d.weekOrder === 'afterEpiphany' &&
-                d.weekdayType === WEEKDAY_MAP[day.getDay()],
+              d =>
+                d.weekOrder === 'afterEpiphany'
+                && d.weekdayType === WEEKDAY_MAP[day.getDay()],
             )
             .map((d) => {
               return {
                 ...d,
                 weekday: format(day, 'EEEE').toLowerCase(),
                 date: format(day, 'dd/MM/yyyy'),
-              };
+              }
             }),
-        ];
+        ]
       }
-    });
+    })
   }
 
   calendar = [
     ...calendar,
     solemnityData
-      .filter((d) => d.slug === 'baptismOfTheLord' && d.yearCycle === yearCycle)
+      .filter(d => d.slug === 'baptismOfTheLord' && d.yearCycle === yearCycle)
       .map((d) => {
         return {
           ...d,
           weekday: format(baptismOfTheLord, 'EEEE').toLowerCase(),
           date: format(baptismOfTheLord, 'dd/MM/yyyy'),
-        };
+        }
       }),
-  ];
+  ]
 
-  return calendar;
-};
+  return calendar
+}
 
-const generateOT = async (
-  year: number,
-  {
-    isEpiphanyOn6thJan,
-    locale = DEFAULT_LOCALE,
-    liturgicalDataPath = BASE_LITURGICAL_DATA_PATH,
-  }: BaseGenerateOptions & {
-    isEpiphanyOn6thJan: boolean;
-  },
-) => {
+async function generateOT(year: number, {
+  isEpiphanyOn6thJan,
+  locale = DEFAULT_LOCALE,
+  liturgicalDataPath = BASE_LITURGICAL_DATA_PATH,
+}: BaseGenerateOptions & {
+  isEpiphanyOn6thJan: boolean
+}) {
   const OTSundayData = await getLiturgical(
     `${liturgicalDataPath}/${locale}/sunday/5_ot.json`,
-  );
+  )
 
   const OTWeekdayData = await getLiturgical(
     `${liturgicalDataPath}/${locale}/weekdays/5_ot.json`,
-  );
+  )
 
-  const yearCycle = YEAR_CYCLE_MAP[year % 3];
-  const yearNumber = year % 2 === 0 ? 2 : 1;
+  const yearCycle = YEAR_CYCLE_MAP[year % 3]
+  const yearNumber = year % 2 === 0 ? 2 : 1
 
   // NOTE: The Epiphany is always on Jan 6th, or on the first Sunday after Jan
   // 1st
-  const defaultEpiphany = new Date(year, 1 - 1, 6);
-  const alternativeEpiphany = nextSunday(new Date(year, 1 - 1, 1));
+  const defaultEpiphany = new Date(year, 1 - 1, 6)
+  const alternativeEpiphany = nextSunday(new Date(year, 1 - 1, 1))
 
-  const epiphany = isEpiphanyOn6thJan ? defaultEpiphany : alternativeEpiphany;
+  const epiphany = isEpiphanyOn6thJan ? defaultEpiphany : alternativeEpiphany
 
-  const baptismOfTheLord =
-    !isEpiphanyOn6thJan &&
-    (isEqual(epiphany, new Date(year, 1 - 1, 7)) ||
-      isEqual(epiphany, new Date(year, 1 - 1, 8)))
+  const baptismOfTheLord
+    = !isEpiphanyOn6thJan
+      && (isEqual(epiphany, new Date(year, 1 - 1, 7))
+        || isEqual(epiphany, new Date(year, 1 - 1, 8)))
       ? nextMonday(epiphany)
-      : nextSunday(epiphany);
+      : nextSunday(epiphany)
 
-  const easterDay = easterDate(year);
-  const ashWednesday = subDays(subWeeks(easterDay, 6), 4);
+  const easterDay = easterDate(year)
+  const ashWednesday = subDays(subWeeks(easterDay, 6), 4)
 
-  const pentecost = addDays(easterDay, 49);
+  const pentecost = addDays(easterDay, 49)
 
-  const christmasDay = new Date(year, 12 - 1, 25);
+  const christmasDay = new Date(year, 12 - 1, 25)
 
   // NOTE: Advent 4 is always the Sunday before Christmas, unless Advent 4 is on
   // Dec 24th, the morning is Advent 4, and then the afternoon is Christmas
   // Eve
   const advent4 = isSunday(new Date(year, 12 - 1, 24))
     ? new Date(year, 12 - 1, 24)
-    : previousSunday(christmasDay);
+    : previousSunday(christmasDay)
 
-  const advent1 = subWeeks(advent4, 3);
+  const advent1 = subWeeks(advent4, 3)
 
-  let calendar: CalendarEntryData[][] = [];
+  let calendar: CalendarEntryData[][] = []
 
   // NOTE: IF the Baptism of the Lord is on Monday then count as the first week
-  let weekOrder = isSunday(baptismOfTheLord) ? 0 : 1;
+  let weekOrder = isSunday(baptismOfTheLord) ? 0 : 1
 
   // NOTE: First OT
   eachDayOfInterval({
@@ -466,39 +462,39 @@ const generateOT = async (
     end: subDays(ashWednesday, 1),
   }).forEach((day) => {
     if (isSunday(day)) {
-      weekOrder += 1;
+      weekOrder += 1
 
       // NOTE: Have to put here so the weekOrder is still counting
       if (isEqual(day, baptismOfTheLord)) {
-        return;
+        return
       }
 
       calendar = [
         ...calendar,
         OTSundayData.filter(
-          (d) => +d.weekOrder === weekOrder && d.yearCycle === yearCycle,
+          d => +d.weekOrder === weekOrder && d.yearCycle === yearCycle,
         ).map((d) => {
           return {
             ...d,
             weekday: format(day, 'EEEE').toLowerCase(),
             date: format(day, 'dd/MM/yyyy'),
-          };
+          }
         }),
-      ];
+      ]
 
-      return;
+      return
     }
 
     if (isEqual(day, baptismOfTheLord)) {
-      return;
+      return
     }
 
     const weekday = OTWeekdayData.filter(
-      (d) =>
-        +d.weekOrder === weekOrder &&
-        d.weekdayType === WEEKDAY_MAP[day.getDay()] &&
-        +d.yearNumber === yearNumber,
-    );
+      d =>
+        +d.weekOrder === weekOrder
+        && d.weekdayType === WEEKDAY_MAP[day.getDay()]
+        && +d.yearNumber === yearNumber,
+    )
 
     calendar = [
       ...calendar,
@@ -507,25 +503,25 @@ const generateOT = async (
           ...d,
           weekday: format(day, 'EEEE').toLowerCase(),
           date: format(day, 'dd/MM/yyyy'),
-        };
+        }
       }),
-    ];
-  });
+    ]
+  })
 
   // NOTE: Second OT have to calculate so the last week before the Advent 1 is
   // the 34th Sunday
   // Ref: Checked from year 2023 -> 2100 here:
   // https://catholic-resources.org/Lectionary/Calendar.htm
-  weekOrder =
-    34 -
-    eachWeekOfInterval({
-      start: pentecost,
-      end: advent1,
-    }).length +
-    1;
+  weekOrder
+    = 34
+      - eachWeekOfInterval({
+        start: pentecost,
+        end: advent1,
+      }).length
+      + 1
 
   if (isSunday(pentecost)) {
-    weekOrder += 1;
+    weekOrder += 1
   }
 
   eachDayOfInterval({
@@ -533,30 +529,30 @@ const generateOT = async (
     end: subDays(advent1, 1),
   }).forEach((day) => {
     if (isSunday(day)) {
-      weekOrder += 1;
+      weekOrder += 1
 
       calendar = [
         ...calendar,
         OTSundayData.filter(
-          (d) => +d.weekOrder === weekOrder && d.yearCycle === yearCycle,
+          d => +d.weekOrder === weekOrder && d.yearCycle === yearCycle,
         ).map((d) => {
           return {
             ...d,
             weekday: format(day, 'EEEE').toLowerCase(),
             date: format(day, 'dd/MM/yyyy'),
-          };
+          }
         }),
-      ];
+      ]
 
-      return;
+      return
     }
 
     const weekday = OTWeekdayData.filter(
-      (d) =>
-        +d.weekOrder === weekOrder &&
-        d.weekdayType === WEEKDAY_MAP[day.getDay()] &&
-        +d.yearNumber === yearNumber,
-    );
+      d =>
+        +d.weekOrder === weekOrder
+        && d.weekdayType === WEEKDAY_MAP[day.getDay()]
+        && +d.yearNumber === yearNumber,
+    )
 
     calendar = [
       ...calendar,
@@ -565,67 +561,64 @@ const generateOT = async (
           ...d,
           weekday: format(day, 'EEEE').toLowerCase(),
           date: format(day, 'dd/MM/yyyy'),
-        };
+        }
       }),
-    ];
-  });
+    ]
+  })
 
-  return calendar;
-};
+  return calendar
+}
 
-const generateLent = async (
-  year: number,
-  {
-    locale = DEFAULT_LOCALE,
-    liturgicalDataPath = BASE_LITURGICAL_DATA_PATH,
-  }: BaseGenerateOptions,
-) => {
+async function generateLent(year: number, {
+  locale = DEFAULT_LOCALE,
+  liturgicalDataPath = BASE_LITURGICAL_DATA_PATH,
+}: BaseGenerateOptions) {
   const lentSundayData = await getLiturgical(
     `${liturgicalDataPath}/${locale}/sunday/3_lent.json`,
-  );
+  )
 
   const lentWeekdayData = await getLiturgical(
     `${liturgicalDataPath}/${locale}/weekdays/3_lent.json`,
-  );
+  )
 
   const solemnityData = await getLiturgical(
     `${liturgicalDataPath}/${locale}/celebrations/1_solemnity.json`,
-  );
+  )
 
-  const yearCycle = YEAR_CYCLE_MAP[year % 3];
+  const yearCycle = YEAR_CYCLE_MAP[year % 3]
 
-  const easterDay = easterDate(year);
-  const ashWednesday = subDays(subWeeks(easterDay, 6), 4);
+  const easterDay = easterDate(year)
+  const ashWednesday = subDays(subWeeks(easterDay, 6), 4)
 
-  const chrismMass = previousThursday(easterDay);
+  const chrismMass = previousThursday(easterDay)
 
-  let calendar: CalendarEntryData[][] = [];
+  let calendar: CalendarEntryData[][] = []
 
   calendar = [
     ...calendar,
     solemnityData
-      .filter((d) => d.slug === 'ashWednesday')
+      .filter(d => d.slug === 'ashWednesday')
       .map((d) => {
         return {
           ...d,
           weekday: format(ashWednesday, 'EEEE').toLowerCase(),
           date: format(ashWednesday, 'dd/MM/yyyy'),
-        };
+        }
       }),
-  ];
+  ]
 
   calendar = [
     ...calendar,
     lentWeekdayData
-      .filter((d) => d.weekdayType === 'chrismMass')
+      .filter(d => d.weekdayType === 'chrismMass')
       .map((d) => {
         return {
           ...d,
           weekday: format(chrismMass, 'EEEE').toLowerCase(),
           date: format(chrismMass, 'dd/MM/yyyy'),
-        };
+        }
       }),
-  ];
+  ]
 
   // NOTE: Post Ash Wednesday weekdays
   eachDayOfInterval({
@@ -636,80 +629,81 @@ const generateLent = async (
       ...calendar,
       lentWeekdayData
         .filter(
-          (d) =>
-            d.weekOrder === 'afterAshWednesday' &&
-            d.weekdayType === WEEKDAY_MAP[day.getDay()],
+          d =>
+            d.weekOrder === 'afterAshWednesday'
+            && d.weekdayType === WEEKDAY_MAP[day.getDay()],
         )
         .map((d) => {
           return {
             ...d,
             weekday: format(day, 'EEEE').toLowerCase(),
             date: format(day, 'dd/MM/yyyy'),
-          };
+          }
         }),
-    ];
-  });
+    ]
+  })
 
-  let weekOrder = 0;
+  let weekOrder = 0
 
   eachDayOfInterval({
     start: nextSunday(ashWednesday),
     end: previousSunday(easterDay),
   }).forEach((day) => {
     if (isSunday(day)) {
-      weekOrder += 1;
+      weekOrder += 1
 
       // NOTE: Palm Sunday
       if (weekOrder === 6) {
         calendar = [
           ...calendar,
           solemnityData
-            .filter((d) => d.slug === 'palmSunday' && d.yearCycle === yearCycle)
+            .filter(d => d.slug === 'palmSunday' && d.yearCycle === yearCycle)
             .map((d) => {
               return {
                 ...d,
                 weekday: format(day, 'EEEE').toLowerCase(),
                 date: format(day, 'dd/MM/yyyy'),
-              };
+              }
             }),
-        ];
-      } else {
+        ]
+      }
+      else {
         calendar = [
           ...calendar,
           lentSundayData
             .filter(
-              (d) => +d.weekOrder === weekOrder && d.yearCycle === yearCycle,
+              d => +d.weekOrder === weekOrder && d.yearCycle === yearCycle,
             )
             .map((d) => {
               return {
                 ...d,
                 weekday: format(day, 'EEEE').toLowerCase(),
                 date: format(day, 'dd/MM/yyyy'),
-              };
+              }
             }),
-        ];
+        ]
       }
 
-      return;
+      return
     }
 
     calendar = [
       ...calendar,
       lentWeekdayData
         .filter(
-          (d) =>
-            +d.weekOrder === weekOrder &&
-            d.weekdayType === WEEKDAY_MAP[day.getDay()],
+          d =>
+            +d.weekOrder === weekOrder
+            && d.weekdayType === WEEKDAY_MAP[day.getDay()],
         )
         .map((d) => {
           return {
             ...d,
             weekday: format(day, 'EEEE').toLowerCase(),
             date: format(day, 'dd/MM/yyyy'),
-          };
+          }
         }),
-    ];
-  });
+    ]
+  })
 
   // NOTE: Holy week
   eachDayOfInterval({
@@ -720,110 +714,107 @@ const generateLent = async (
       ...calendar,
       lentWeekdayData
         .filter(
-          (d) =>
-            d.weekOrder === 'holyWeek' &&
-            d.weekdayType === WEEKDAY_MAP[day.getDay()],
+          d =>
+            d.weekOrder === 'holyWeek'
+            && d.weekdayType === WEEKDAY_MAP[day.getDay()],
         )
         .map((d) => {
           return {
             ...d,
             weekday: format(day, 'EEEE').toLowerCase(),
             date: format(day, 'dd/MM/yyyy'),
-          };
+          }
         }),
-    ];
-  });
+    ]
+  })
 
-  return calendar;
-};
+  return calendar
+}
 
-const generateEaster = async (
-  year: number,
-  {
-    isAscensionOfTheLordOn40th,
-    locale = DEFAULT_LOCALE,
-    liturgicalDataPath = BASE_LITURGICAL_DATA_PATH,
-  }: BaseGenerateOptions & {
-    isAscensionOfTheLordOn40th: boolean;
-  },
-) => {
+async function generateEaster(year: number, {
+  isAscensionOfTheLordOn40th,
+  locale = DEFAULT_LOCALE,
+  liturgicalDataPath = BASE_LITURGICAL_DATA_PATH,
+}: BaseGenerateOptions & {
+  isAscensionOfTheLordOn40th: boolean
+}) {
   const triduumSundayData = await getLiturgical(
     `${liturgicalDataPath}/${locale}/sunday/4_triduum.json`,
-  );
+  )
 
   const easterWeekdayData = await getLiturgical(
     `${liturgicalDataPath}/${locale}/weekdays/4_easter.json`,
-  );
+  )
 
   const solemnityData = await getLiturgical(
     `${liturgicalDataPath}/${locale}/celebrations/1_solemnity.json`,
-  );
+  )
 
-  const yearCycle = YEAR_CYCLE_MAP[year % 3];
+  const yearCycle = YEAR_CYCLE_MAP[year % 3]
 
-  const easterDay = easterDate(year);
+  const easterDay = easterDate(year)
 
-  const holyThursday = subDays(easterDay, 3);
-  const goodFriday = subDays(easterDay, 2);
-  const easterVigil = subDays(easterDay, 1);
+  const holyThursday = subDays(easterDay, 3)
+  const goodFriday = subDays(easterDay, 2)
+  const easterVigil = subDays(easterDay, 1)
 
-  const pentecost = addDays(easterDay, 49);
+  const pentecost = addDays(easterDay, 49)
 
-  const ascensionOfTheLord = addDays(easterDay, 39);
+  const ascensionOfTheLord = addDays(easterDay, 39)
 
-  let calendar: CalendarEntryData[][] = [];
+  let calendar: CalendarEntryData[][] = []
 
   calendar = [
     ...calendar,
     solemnityData
-      .filter((d) => d.slug === 'holyThursday')
+      .filter(d => d.slug === 'holyThursday')
       .map((d) => {
         return {
           ...d,
           weekday: format(holyThursday, 'EEEE').toLowerCase(),
           date: format(holyThursday, 'dd/MM/yyyy'),
-        };
+        }
       }),
-  ];
+  ]
 
   calendar = [
     ...calendar,
     solemnityData
-      .filter((d) => d.slug === 'goodFriday')
+      .filter(d => d.slug === 'goodFriday')
       .map((d) => {
         return {
           ...d,
           weekday: format(goodFriday, 'EEEE').toLowerCase(),
           date: format(goodFriday, 'dd/MM/yyyy'),
-        };
+        }
       }),
-  ];
+  ]
 
   calendar = [
     ...calendar,
     solemnityData
-      .filter((d) => d.slug === 'easterVigil' && d.yearCycle === yearCycle)
+      .filter(d => d.slug === 'easterVigil' && d.yearCycle === yearCycle)
       .map((d) => {
         return {
           ...d,
           weekday: format(easterVigil, 'EEEE').toLowerCase(),
           date: format(easterVigil, 'dd/MM/yyyy'),
-        };
+        }
       }),
-  ];
+  ]
 
   calendar = [
     ...calendar,
     solemnityData
-      .filter((d) => d.slug === 'easter')
+      .filter(d => d.slug === 'easter')
       .map((d) => {
         return {
           ...d,
           weekday: format(easterDay, 'EEEE').toLowerCase(),
           date: format(easterDay, 'dd/MM/yyyy'),
-        };
+        }
       }),
-  ];
+  ]
 
   // NOTE: Octave of Easter weekdays
   eachDayOfInterval({
@@ -834,29 +825,29 @@ const generateEaster = async (
       ...calendar,
       easterWeekdayData
         .filter(
-          (d) =>
-            d.weekOrder === 'octaveOfEaster' &&
-            d.weekdayType === WEEKDAY_MAP[day.getDay()],
+          d =>
+            d.weekOrder === 'octaveOfEaster'
+            && d.weekdayType === WEEKDAY_MAP[day.getDay()],
         )
         .map((d) => {
           return {
             ...d,
             weekday: format(day, 'EEEE').toLowerCase(),
             date: format(day, 'dd/MM/yyyy'),
-          };
+          }
         }),
-    ];
-  });
+    ]
+  })
 
   // NOTE: Start with the Sunday after Easter, but first is already Easter
-  let weekOrder = 1;
+  let weekOrder = 1
 
   eachDayOfInterval({
     start: nextSunday(easterDay),
     end: pentecost,
   }).forEach((day) => {
     if (isSunday(day)) {
-      weekOrder += 1;
+      weekOrder += 1
 
       // NOTE: Pentecost Sunday
       if (weekOrder === 8) {
@@ -865,27 +856,28 @@ const generateEaster = async (
           solemnityData
             .filter(
               // NOTE: Pentecost has Vigil and day mass
-              (d) =>
-                (d.slug === 'pentecost' && d.yearCycle === yearCycle) ||
-                d.slug === 'pentecostVigil' ||
-                d.slug === 'pentecostVigilExtended',
+              d =>
+                (d.slug === 'pentecost' && d.yearCycle === yearCycle)
+                || d.slug === 'pentecostVigil'
+                || d.slug === 'pentecostVigilExtended',
             )
             .map((d) => {
               return {
                 ...d,
                 weekday: format(day, 'EEEE').toLowerCase(),
                 date: format(day, 'dd/MM/yyyy'),
-              };
+              }
             }),
-        ];
-      } else if (!isAscensionOfTheLordOn40th && weekOrder === 7) {
+        ]
+      }
+      else if (!isAscensionOfTheLordOn40th && weekOrder === 7) {
         // NOTE: The Ascension of the Lord is celebrated on the 7th Sunday of
         // Easter in same places
         calendar = [
           ...calendar,
           solemnityData
             .filter(
-              (d) =>
+              d =>
                 d.slug === 'ascensionOfTheLord' && d.yearCycle === yearCycle,
             )
             .map((d) => {
@@ -893,224 +885,203 @@ const generateEaster = async (
                 ...d,
                 weekday: format(day, 'EEEE').toLowerCase(),
                 date: format(day, 'dd/MM/yyyy'),
-              };
+              }
             }),
-        ];
-      } else {
+        ]
+      }
+      else {
         calendar = [
           ...calendar,
           triduumSundayData
             .filter(
-              (d) => +d.weekOrder === weekOrder && d.yearCycle === yearCycle,
+              d => +d.weekOrder === weekOrder && d.yearCycle === yearCycle,
             )
             .map((d) => {
               return {
                 ...d,
                 weekday: format(day, 'EEEE').toLowerCase(),
                 date: format(day, 'dd/MM/yyyy'),
-              };
+              }
             }),
-        ];
+        ]
       }
 
-      return;
+      return
     }
 
     calendar = [
       ...calendar,
       easterWeekdayData
         .filter(
-          (d) =>
-            +d.weekOrder === weekOrder &&
-            d.weekdayType === WEEKDAY_MAP[day.getDay()],
+          d =>
+            +d.weekOrder === weekOrder
+            && d.weekdayType === WEEKDAY_MAP[day.getDay()],
         )
         .map((d) => {
           return {
             ...d,
             weekday: format(day, 'EEEE').toLowerCase(),
             date: format(day, 'dd/MM/yyyy'),
-          };
+          }
         }),
-    ];
-  });
+    ]
+  })
 
   if (isAscensionOfTheLordOn40th) {
     calendar = [
       ...calendar,
       solemnityData
         .filter(
-          (d) => d.slug === 'ascensionOfTheLord' && d.yearCycle === yearCycle,
+          d => d.slug === 'ascensionOfTheLord' && d.yearCycle === yearCycle,
         )
         .map((d) => {
           return {
             ...d,
             weekday: format(ascensionOfTheLord, 'EEEE').toLowerCase(),
             date: format(ascensionOfTheLord, 'dd/MM/yyyy'),
-          };
+          }
         }),
-    ];
+    ]
   }
 
-  return calendar;
-};
+  return calendar
+}
 
-const generateCelebration = async (
-  year: number,
-  {
-    locale = DEFAULT_LOCALE,
-    liturgicalDataPath = BASE_LITURGICAL_DATA_PATH,
-  }: BaseGenerateOptions,
-) => {
+async function generateCelebration(year: number, {
+  locale = DEFAULT_LOCALE,
+  liturgicalDataPath = BASE_LITURGICAL_DATA_PATH,
+}: BaseGenerateOptions) {
   const saintData = await getLiturgical(
     `${liturgicalDataPath}/${locale}/celebrations/2_saint.json`,
-  );
+  )
 
   const movableCelebration = await getLiturgical(
     `${liturgicalDataPath}/${locale}/celebrations/3_movable_celebrations.json`,
-  );
+  )
 
-  let calendar: CalendarEntryData[][] = [];
+  let calendar: CalendarEntryData[][] = []
+
+  const easterDay = easterDate(year)
+  const transferred: Record<string, Date> = {
+    '19/03': saintJosephDate(year, easterDay),
+    '08/12': immaculateConceptionDate(year),
+  }
 
   calendar = [
     ...calendar,
     [...saintData, ...movableCelebration].flatMap((d) => {
-      const parsedDate = parse(d.weekdayType, 'dd/MM', new Date());
+      // The Annunciation is placed by generateAnnunciationOfTheLord
+      if (d.weekdayType === '25/03')
+        return []
+
+      const parsedDate = parse(d.weekdayType, 'dd/MM', new Date())
       if (!isValid(parsedDate)) {
-        return [];
+        return []
       }
+
+      const date = transferred[d.weekdayType] ?? setYear(parsedDate, year)
 
       return [
         {
           ...d,
-          weekday: format(setYear(parsedDate, year), 'EEEE').toLowerCase(),
-          date: format(setYear(parsedDate, year), 'dd/MM/yyyy'),
+          weekday: format(date, 'EEEE').toLowerCase(),
+          date: format(date, 'dd/MM/yyyy'),
         },
-      ];
+      ]
     }),
-  ];
+  ]
 
-  return calendar;
-};
+  return calendar
+}
 
-const generateAnnunciationOfTheLord = async (
-  year: number,
-  {
-    locale = DEFAULT_LOCALE,
-    liturgicalDataPath = BASE_LITURGICAL_DATA_PATH,
-  }: BaseGenerateOptions,
-) => {
+async function generateAnnunciationOfTheLord(year: number, {
+  locale = DEFAULT_LOCALE,
+  liturgicalDataPath = BASE_LITURGICAL_DATA_PATH,
+}: BaseGenerateOptions) {
   const movableCelebration = await getLiturgical(
     `${liturgicalDataPath}/${locale}/celebrations/3_movable_celebrations.json`,
-  );
+  )
 
-  const easterDay = easterDate(year);
-  const ashWednesday = subDays(subWeeks(easterDay, 6), 4);
-
-  let annunciationOfTheLord = new Date(year, 3 - 1, 25);
-
-  // NOTE: If the Annunciation of the Lord is on Holy Week or Easter Week, then
-  // it is transferred to the 2nd Monday after Easter
-  if (
-    isSunday(annunciationOfTheLord) &&
-    isWithinInterval(annunciationOfTheLord, {
-      start: ashWednesday,
-      end: previousSunday(previousSunday(easterDay)),
-    })
-  ) {
-    annunciationOfTheLord = new Date(year, 3 - 1, 26);
-  } else if (
-    isWithinInterval(annunciationOfTheLord, {
-      start: previousSunday(easterDay),
-      end: nextSunday(easterDay),
-    })
-  ) {
-    annunciationOfTheLord = nextMonday(nextSunday(easterDay));
-  }
+  const annunciationOfTheLord = annunciationDate(year, easterDate(year))
 
   return [
     movableCelebration
-      .filter((d) => d.slug === 'annunciationOfTheLord')
+      .filter(d => d.slug === 'annunciationOfTheLord')
       .map((d) => {
         return {
           ...d,
           weekday: format(annunciationOfTheLord, 'EEEE').toLowerCase(),
           date: format(annunciationOfTheLord, 'dd/MM/yyyy'),
-        };
+        }
       }),
-  ] as CalendarEntryData[][];
-};
+  ] as CalendarEntryData[][]
+}
 
-const generatePostPentecostSolemnity = async (
-  year: number,
-  {
-    locale = DEFAULT_LOCALE,
-    liturgicalDataPath = BASE_LITURGICAL_DATA_PATH,
-  }: BaseGenerateOptions,
-) => {
+async function generatePostPentecostSolemnity(year: number, {
+  locale = DEFAULT_LOCALE,
+  liturgicalDataPath = BASE_LITURGICAL_DATA_PATH,
+}: BaseGenerateOptions) {
   const movableCelebration = await getLiturgical(
     `${liturgicalDataPath}/${locale}/celebrations/3_movable_celebrations.json`,
-  );
+  )
 
-  const yearCycle = YEAR_CYCLE_MAP[year % 3];
+  const yearCycle = YEAR_CYCLE_MAP[year % 3]
 
-  const easterDay = easterDate(year);
+  const easterDay = easterDate(year)
 
-  const pentecost = addDays(easterDay, 49);
+  const pentecost = addDays(easterDay, 49)
 
-  let calendar: CalendarEntryData[][] = [];
+  let calendar: CalendarEntryData[][] = []
 
-  const trinitySunday = nextSunday(pentecost);
+  const trinitySunday = nextSunday(pentecost)
   calendar = [
     ...calendar,
     movableCelebration
-      .filter((d) => d.slug === 'trinitySunday' && d.yearCycle === yearCycle)
+      .filter(d => d.slug === 'trinitySunday' && d.yearCycle === yearCycle)
       .map((d) => {
         return {
           ...d,
           weekday: format(trinitySunday, 'EEEE').toLowerCase(),
           date: format(trinitySunday, 'dd/MM/yyyy'),
-        };
+        }
       }),
-  ];
+  ]
 
-  const bodyAndBloodOfChrist = nextSunday(trinitySunday);
+  const bodyAndBloodOfChrist = nextSunday(trinitySunday)
   calendar = [
     ...calendar,
     movableCelebration
       .filter(
-        (d) => d.slug === 'bodyAndBloodOfChrist' && d.yearCycle === yearCycle,
+        d => d.slug === 'bodyAndBloodOfChrist' && d.yearCycle === yearCycle,
       )
       .map((d) => {
         return {
           ...d,
           weekday: format(bodyAndBloodOfChrist, 'EEEE').toLowerCase(),
           date: format(bodyAndBloodOfChrist, 'dd/MM/yyyy'),
-        };
+        }
       }),
-  ];
+  ]
 
-  const sacredHeart = nextFriday(bodyAndBloodOfChrist);
+  const sacredHeart = nextFriday(bodyAndBloodOfChrist)
   calendar = [
     ...calendar,
     movableCelebration
-      .filter((d) => d.slug === 'sacredHeart' && d.yearCycle === yearCycle)
+      .filter(d => d.slug === 'sacredHeart' && d.yearCycle === yearCycle)
       .map((d) => {
         return {
           ...d,
           weekday: format(sacredHeart, 'EEEE').toLowerCase(),
           date: format(sacredHeart, 'dd/MM/yyyy'),
-        };
+        }
       }),
-  ];
+  ]
 
-  return calendar;
-};
+  return calendar
+}
 
-const generateLiturgicalCalendar = async (
-  year: number,
-  options?: OptionsInput,
-) => {
-  const parsedOptions = OptionsSchema.parse(options || {});
+async function generateLiturgicalCalendar(year: number, options?: OptionsInput) {
+  const parsedOptions = OptionsSchema.parse(options || {})
 
   const {
     isEpiphanyOn6thJan,
@@ -1118,9 +1089,11 @@ const generateLiturgicalCalendar = async (
     locale,
     liturgicalDataPath,
     additionalCalendar,
-  } = parsedOptions;
+  } = parsedOptions
 
-  await i18n.changeLanguage(locale);
+  await i18nReady
+  // A translator per call, so that concurrent calls keep their own language
+  const t = i18n.getFixedT(locale)
 
   const calendar: CalendarEntryData[] = [
     ...(await generateAdvent(year, { locale, liturgicalDataPath })),
@@ -1154,66 +1127,64 @@ const generateLiturgicalCalendar = async (
     .flat()
     .toSorted((a, b) =>
       compareAsc(
-        parse(a.date!, 'dd/MM/yyyy', new Date()),
-        parse(b.date!, 'dd/MM/yyyy', new Date()),
+        parse(a.date, 'dd/MM/yyyy', new Date()),
+        parse(b.date, 'dd/MM/yyyy', new Date()),
       ),
     )
     .map((data) => {
       if (data.description === '') {
         const weekOrder = data.weekOrder
-          ? isFinite(+data.weekOrder)
-            ? i18n.t('weekOrder', { count: +data.weekOrder, ordinal: true })
-            : i18n.t('weekOrder', { context: data.weekOrder })
-          : null;
+          ? Number.isFinite(+data.weekOrder)
+            ? t('weekOrder', { count: +data.weekOrder, ordinal: true })
+            : t('weekOrder', { context: data.weekOrder })
+          : null
 
         const massType = Array.isArray(data.massType)
-          ? data.massType
-              .map((mt) => i18n.t('massType', { context: mt }))
-              .join(', ')
-          : i18n.t('massType', { context: data.massType });
+          ? data.massType.map(mt => t('massType', { context: mt })).join(', ')
+          : t('massType', { context: data.massType })
 
-        const weekDayWeekOrder = weekOrder
-          ? i18n.t('weekDayWeekOrder', {
-              tWeekDay: i18n.t('weekday', {
+        const weekDayWeekOrder = weekOrder !== null && weekOrder !== ''
+          ? t('weekDayWeekOrder', {
+              tWeekDay: t('weekday', {
                 context: data.weekday,
               }),
               tWeekOrder: weekOrder,
               count: 1,
             })
-          : i18n.t('weeDayWeekOrder', {
-              tWeekDay: i18n.t('weekday', {
+          : t('weeDayWeekOrder', {
+              tWeekDay: t('weekday', {
                 context: data.weekday,
               }),
               count: 0,
-            });
+            })
 
         const season = data.season
-          ? i18n.t('season', { context: data.season })
-          : null;
+          ? t('season', { context: data.season })
+          : null
 
-        data.description = i18n.t('description', {
+        data.description = t('description', {
           tWeekDayWeekOrder: weekDayWeekOrder,
           tSeason: season,
           tMassType: massType,
-          tPeriodOfDay: i18n.t('periodOfDay', {
+          tPeriodOfDay: t('periodOfDay', {
             context: data.periodOfDay,
           }),
-          context: season ? undefined : 'noSeason',
-        });
+          context: season !== null && season !== '' ? undefined : 'noSeason',
+        })
       }
 
-      return data;
-    });
+      return data
+    })
 
-  return calendar;
-};
+  return calendar
+}
 
 export {
   easterDate,
   generateAdvent,
   generateChristmas,
-  generateOT,
-  generateLent,
   generateEaster,
+  generateLent,
   generateLiturgicalCalendar,
-};
+  generateOT,
+}
